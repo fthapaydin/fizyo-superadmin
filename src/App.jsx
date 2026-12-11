@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase } from './lib/supabase';
+import { supabase, getAdminToken, clearAdminToken } from './lib/supabase';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Login from './pages/Login';
@@ -22,7 +22,8 @@ function App() {
   const [adminUser, setAdminUser] = useState(() => {
     try {
       const saved = localStorage.getItem('fizyo_superadmin');
-      return saved ? JSON.parse(saved) : null;
+      // Token süresi dolduysa yeniden giriş gerekir
+      return saved && getAdminToken() ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
@@ -72,6 +73,7 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('fizyo_superadmin');
+    clearAdminToken();
     setAdminUser(null);
   };
 

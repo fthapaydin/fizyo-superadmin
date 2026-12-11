@@ -1,6 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useToast } from '../components/ui/Toast';
-import { supabase } from '../lib/supabase';
+import axios from 'axios';
+import { supabase, adminAuthHeaders } from '../lib/supabase';
+import { API_URL } from '../lib/api';
+
+// 12 karakterlik tahmin edilemez başlangıç şifresi
+const generatePassword = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+};
 import { TURKEY_CITIES } from '../lib/turkeyCities';
 import QRCodeModal from '../components/QRCodeModal';
 import { 
@@ -84,7 +93,7 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
         owner_name: initialData.full_name || '',
         phone: initialData.phone || '',
         email: initialData.email || '',
-        password: 'demo' + Math.floor(100 + Math.random() * 900),
+        password: generatePassword(),
         status: initialData.plan === '14-gun-deneme' ? 'deneme' : 'aktif',
         plan: initialData.plan === 'yillik-kampanya' ? 'kurumsal' : 'standart',
         city: matchedCity.name,
@@ -125,7 +134,7 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
       owner_name: '',
       phone: '',
       email: '',
-      password: Math.random().toString(36).slice(-8),
+      password: generatePassword(),
       status: 'aktif',
       plan: 'standart',
       city: 'İstanbul',
@@ -147,7 +156,7 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
       owner_name: clinic.owner_name || '',
       phone: clinic.phone || '',
       email: clinic.email || '',
-      password: clinic.password || '',
+      password: '', // mevcut şifre okunamaz (bcrypt); doldurulursa sıfırlanır
       status: clinic.status || 'aktif',
       plan: clinic.plan || 'standart',
       city: clinic.city || 'İstanbul',
@@ -162,32 +171,53 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.email || !formData.password || !formData.slug) {
+    if (!formData.name || !formData.email || !formData.slug || (modalMode === 'add' && !formData.password)) {
       toast.error('Lütfen zorunlu alanları doldurunuz.');
+      return;
+    }
+    if (formData.password && formData.password.length < 8) {
+      toast.error('Giriş şifresi en az 8 karakter olmalıdır.');
       return;
     }
 
     setSubmitting(true);
     try {
+      const { password, ...clinicFields } = formData;
       if (modalMode === 'add') {
-        const { error } = await supabase.from('clinics').insert([
-          {
-            ...formData,
+        // Klinik backend'de açılır: şifre bcrypt ile saklanır, sahip personeli ve hizmetler eklenir
+        try {
+          const res = await axios.post(`${API_URL}/superadmin/clinics`, {
+            ...clinicFields,
             email: formData.email.trim().toLowerCase(),
             slug: slugify(formData.slug),
-          },
-        ]);
-        if (error) throw error;
+            password
+          }, adminAuthHeaders());
+          const created = res.data;
+          const { error: extraErr } = await supabase
+            .from('clinics')
+            .update({ address: clinicFields.address, logo_url: clinicFields.logo_url, notes: clinicFields.notes })
+            .eq('id', created.id);
+          if (extraErr) throw extraErr;
+        } catch (apiErr) {
+          throw new Error(apiErr.response?.data?.error || apiErr.message);
+        }
       } else {
         const { error } = await supabase
           .from('clinics')
           .update({
-            ...formData,
+            ...clinicFields,
             email: formData.email.trim().toLowerCase(),
             slug: slugify(formData.slug),
           })
           .eq('id', selectedClinic.id);
         if (error) throw error;
+        if (password) {
+          try {
+            await axios.put(`${API_URL}/superadmin/clinics/${selectedClinic.id}/reset-password`, { new_password: password }, adminAuthHeaders());
+          } catch (apiErr) {
+            throw new Error(apiErr.response?.data?.error || 'Şifre güncellenemedi.');
+          }
+        }
       }
 
       setShowModal(false);
@@ -319,19 +349,7 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-slate-400">Giriş Şifresi:</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-[12px]">
-                          {visiblePassIds[c.id] ? c.password : '••••••••'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => togglePassVisibility(c.id)}
-                          className="text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
-                          title={visiblePassIds[c.id] ? "Şifreyi Gizle" : "Şifreyi Göster"}
-                        >
-                          {visiblePassIds[c.id] ? <EyeOff size={13} /> : <Eye size={13} />}
-                        </button>
-                      </div>
+                      <span className="text-[11px] text-slate-500">Şifreli saklanır · Düzenle ile sıfırlanır</span>
                     </div>
                   </div>
                 </div>
@@ -489,12 +507,16 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
                 </div>
 
                 <div>
-                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">Giriş Şifresi *</label>
+                  <label className="block text-[12px] font-semibold text-gray-600 mb-1">
+                    {modalMode === 'add' ? 'Giriş Şifresi *' : 'Yeni Giriş Şifresi'}
+                  </label>
                   <div className="relative">
                     <input
-                      required
+                      required={modalMode === 'add'}
+                      minLength={8}
+                      autoComplete="new-password"
                       type={showModalPassword ? "text" : "password"}
-                      placeholder="Şifre"
+                      placeholder={modalMode === 'add' ? 'En az 8 karakter' : 'Sıfırlamak için yazın'}
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       className="input-field font-mono pr-9"

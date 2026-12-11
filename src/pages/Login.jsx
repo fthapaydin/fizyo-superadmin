@@ -1,36 +1,34 @@
 import { useState } from 'react';
+import axios from 'axios';
+import { API_URL } from '../lib/api';
+import { setAdminToken } from '../lib/supabase';
 import { ShieldCheck, Lock, Mail, Loader2, ArrowRight, LayoutDashboard, Building2, Users, Eye, EyeOff } from 'lucide-react';
 
 export default function Login({ onLogin }) {
-  const [email, setEmail] = useState('admin@fizyotim.com');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  // Giriş backend'de .env'deki SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD ile doğrulanır
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
-    if (
-      (email.trim().toLowerCase() === 'admin@fizyotim.com' || email.trim().toLowerCase() === 'admin') &&
-      password === 'admin123'
-    ) {
-      setTimeout(() => {
-        const superAdminUser = {
-          name: 'Süper Yönetici',
-          email: 'admin@fizyotim.com',
-          role: 'superadmin',
-        };
-        localStorage.setItem('fizyo_superadmin', JSON.stringify(superAdminUser));
-        onLogin(superAdminUser);
-      }, 400);
-    } else {
-      setTimeout(() => {
-        setError('Geçersiz yönetici bilgileri. (Varsayılan: admin@fizyotim.com / admin123)');
-        setLoading(false);
-      }, 400);
+    try {
+      const res = await axios.post(`${API_URL}/superadmin/login`, { email: email.trim(), password });
+      setAdminToken(res.data.token, res.data.expires_at);
+      const superAdminUser = {
+        name: res.data.superadmin?.full_name || 'Süper Yönetici',
+        email: res.data.superadmin?.email,
+        role: 'superadmin',
+      };
+      localStorage.setItem('fizyo_superadmin', JSON.stringify(superAdminUser));
+      onLogin(superAdminUser);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.');
+      setLoading(false);
     }
   };
 
