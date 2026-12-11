@@ -161,7 +161,7 @@ export default function DemoRequests({ onConvertToClinic }) {
   }, [requests]);
 
   return (
-    <div className="space-y-6 font-[Inter]">
+    <div className="space-y-6">
       
       {/* ─── Üst Başlık & Buton ─── */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -188,7 +188,7 @@ export default function DemoRequests({ onConvertToClinic }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Toplam Başvuru</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider">Toplam Başvuru</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
               <FileText size={14} />
             </div>
@@ -199,7 +199,7 @@ export default function DemoRequests({ onConvertToClinic }) {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bekleyen Talepler</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider">Bekleyen Talepler</span>
             <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
               <Clock size={14} />
             </div>
@@ -210,7 +210,7 @@ export default function DemoRequests({ onConvertToClinic }) {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Görüşülenler</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider">Görüşülenler</span>
             <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
               <Phone size={14} />
             </div>
@@ -221,7 +221,7 @@ export default function DemoRequests({ onConvertToClinic }) {
 
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Demo Açılanlar</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider">Demo Açılanlar</span>
             <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
               <CheckCircle2 size={14} />
             </div>
@@ -332,7 +332,7 @@ export default function DemoRequests({ onConvertToClinic }) {
                       <option value="bekliyor">● Bekliyor</option>
                       <option value="iletisime_gecildi">● İletişime Geçildi</option>
                       <option value="demo_acildi">✓ Demo Açıldı</option>
-                      <option value="iptal">✕ İptal Edildi</option>
+                      <option value="iptal">İptal Edildi</option>
                     </select>
 
                     {/* Silme Butonu */}
@@ -380,7 +380,7 @@ export default function DemoRequests({ onConvertToClinic }) {
                     {/* Başvuru Notu */}
                     {item.notes && (
                       <div className="bg-slate-50 border border-slate-100 rounded-lg p-3 text-slate-700 text-xs leading-relaxed">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Klinik Notu / Mesajı:</span>
+                        <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Klinik Notu / Mesajı:</span>
                         {item.notes}
                       </div>
                     )}

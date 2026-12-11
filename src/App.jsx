@@ -12,10 +12,10 @@ import OfflineBanner from './components/OfflineBanner';
 import { Loader2 } from 'lucide-react';
 
 const pageMeta = {
-  dashboard:       { title: 'Süper Admin Dashboard',     subtitle: 'Platform geneli performans ve istatistikler' },
-  clinics:         { title: 'Klinik Yönetimi',           subtitle: 'Kayıtlı klinikleri ekleyin, düzenleyin ve yönetin' },
-  'demo-requests': { title: 'Demo Talepleri',            subtitle: 'Web sitesi üzerinden gelen 14 günlük deneme ve kampanya başvuruları' },
-  announcements:   { title: 'Duyurular & Kampanya',      subtitle: 'Tüm klinik panellerine canlı duyuru ve kampanya yayını yapın' },
+  dashboard:       { title: 'Özet', subtitle: 'Platformun genel durumu' },
+  clinics:         { title: 'İşletmeler', subtitle: 'Kayıtlı işletmeleri ekleyin ve yönetin' },
+  'demo-requests': { title: 'Demo talepleri', subtitle: 'Web sitesinden gelen deneme başvuruları' },
+  announcements:   { title: 'Duyurular', subtitle: 'İşletme panellerinde görünen duyurular' },
 };
 
 function App() {
@@ -95,7 +95,7 @@ function App() {
   const meta = pageMeta[activeTab] || pageMeta.dashboard;
 
   return (
-    <div className="flex h-screen overflow-hidden font-[Inter] relative">
+    <div className="flex h-screen overflow-hidden relative">
       <OfflineBanner />
       <Sidebar
         activeTab={activeTab}
@@ -121,7 +121,7 @@ function App() {
           onMenuClick={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 overflow-y-auto bg-[#f8fafb]">
+        <main className="flex-1 overflow-y-auto bg-gray-50">
           <div className="max-w-[1300px] mx-auto p-4 md:p-8">
             {loading && clinics.length === 0 ? (
               <div className="flex items-center justify-center h-64">

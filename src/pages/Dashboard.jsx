@@ -5,11 +5,11 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
   const trialCount = clinics.filter((c) => c.status === 'deneme').length;
 
   return (
-    <div className="space-y-6 font-[Inter]">
+    <div className="space-y-6">
       {/* Welcome Banner */}
       <div className="bg-slate-900 rounded-xl p-6 md:p-8 text-white border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xs">
         <div className="space-y-2">
-          <div className="inline-block bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-[11px] font-mono uppercase tracking-wider text-slate-300">
+          <div className="inline-block bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-[11px] font-mono tracking-wider text-slate-300">
             Master Yönetim Paneli
           </div>
           <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Fizyotim</h2>
@@ -31,7 +31,7 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Toplam Klinik</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Toplam Klinik</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
               <Building2 size={14} />
             </div>
@@ -42,7 +42,7 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
 
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Aktif Klinikler</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Aktif Klinikler</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
               <CheckCircle2 size={14} />
             </div>
@@ -53,7 +53,7 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
 
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Sistemdeki Hasta</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Sistemdeki Hasta</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
               <Users size={14} />
             </div>
@@ -64,7 +64,7 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
 
         <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Toplam Randevu</span>
+            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Toplam Randevu</span>
             <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
               <Calendar size={14} />
             </div>
@@ -93,7 +93,7 @@ export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClin
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 tracking-wider">
                 <th className="text-left px-5 py-3">Klinik</th>
                 <th className="text-left px-5 py-3">Yetkili &amp; İletişim</th>
                 <th className="text-left px-5 py-3">Giriş E-Postası</th>

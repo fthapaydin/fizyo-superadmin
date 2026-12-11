@@ -261,7 +261,7 @@ export default function Clinics({ clinics, refresh, initialAddOpen = false, init
   };
 
   return (
-    <div className="space-y-5 font-[Inter]">
+    <div className="space-y-5">
       {/* Top Toolbar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="relative w-full sm:w-80">

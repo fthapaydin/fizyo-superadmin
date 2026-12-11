@@ -114,7 +114,7 @@ export default function Announcements() {
   };
 
   return (
-    <div className="space-y-6 font-[Inter]">
+    <div className="space-y-6">
       {/* Top Toolbar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
