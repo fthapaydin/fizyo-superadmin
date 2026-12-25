@@ -48,9 +48,12 @@ export async function fetchAllDemoRequests(supabase) {
   return list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 }
 
+/**
+ * Yeni talebi kaydeder. Kayıt olmazsa hata fırlatır: çağıran taraf bunu kullanıcıya göstermeli.
+ * Anonim ziyaretçi yalnızca ekleyebildiği için (RLS) id/admin_notes gönderilmez, satır geri okunmaz.
+ */
 export async function saveNewDemoRequest(supabase, reqData) {
-  const item = {
-    id: reqData.id || `demo-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+  const row = {
     full_name: reqData.full_name,
     clinic_name: reqData.clinic_name,
     phone: reqData.phone,
@@ -58,54 +61,11 @@ export async function saveNewDemoRequest(supabase, reqData) {
     city: reqData.city || '',
     plan: reqData.plan || '14-gun-deneme',
     notes: reqData.notes || '',
-    status: 'bekliyor',
-    admin_notes: '',
-    created_at: new Date().toISOString()
+    status: 'bekliyor'
   };
-
-  // 1. Try Supabase demo_requests table
-  try {
-    const { data, error } = await supabase
-      .from('demo_requests')
-      .insert([item])
-      .select();
-
-    if (!error && data) {
-      return item;
-    }
-  } catch {}
-
-  // 2. Fallback to clinic JSONB
-  try {
-    const { data: clinic } = await supabase
-      .from('clinics')
-      .select('id, working_days')
-      .eq('slug', 'demo-klinik')
-      .maybeSingle();
-
-    if (clinic) {
-      const workingDays = clinic.working_days || {};
-      const demoReqs = Array.isArray(workingDays.demo_requests) ? [...workingDays.demo_requests] : [];
-      demoReqs.unshift(item);
-      workingDays.demo_requests = demoReqs;
-
-      await supabase
-        .from('clinics')
-        .update({ working_days: workingDays })
-        .eq('id', clinic.id);
-    }
-  } catch (err) {
-    console.warn('Fallback save error:', err);
-  }
-
-  // 3. LocalStorage
-  try {
-    const local = JSON.parse(localStorage.getItem('fizyo_demo_requests') || '[]');
-    local.unshift(item);
-    localStorage.setItem('fizyo_demo_requests', JSON.stringify(local.slice(0, 100)));
-  } catch {}
-
-  return item;
+  const { error } = await supabase.from('demo_requests').insert([row]);
+  if (error) throw error;
+  return row;
 }
 
 export async function updateDemoReqStatus(supabase, requestId, newStatus, adminNotes = null) {

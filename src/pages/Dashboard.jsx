@@ -1,164 +1,91 @@
-import { ArrowRight, ExternalLink, Plus, Building2, CheckCircle2, Users, Calendar } from 'lucide-react';
+import { ArrowRight, ExternalLink, Plus } from 'lucide-react';
+import { bookingUrlFor } from '../lib/api';
+import { clinicStatus } from '../lib/clinicStatus';
+import { getClinicSectorConfig, SECTOR_LIST } from '../lib/sectorUtils';
 
 export default function Dashboard({ clinics, stats, onNavigateClinics, onAddClinicClick }) {
-  const activeCount = clinics.filter((c) => c.status === 'aktif').length;
-  const trialCount = clinics.filter((c) => c.status === 'deneme').length;
+  const count = (status) => clinics.filter((c) => c.status === status).length;
+
+  const sectorCounts = SECTOR_LIST
+    .map((s) => ({ id: s.id, label: s.shortLabel, count: clinics.filter((c) => getClinicSectorConfig(c).sectorKey === s.id).length }))
+    .filter((s) => s.count > 0)
+    .sort((a, b) => b.count - a.count);
+  const biggest = sectorCounts[0]?.count || 1;
+
+  const figures = [
+    { label: 'İşletme', value: clinics.length, note: `${count('deneme')} tanesi deneme süresinde` },
+    { label: 'Aktif', value: count('aktif'), note: `${count('pasif')} pasif hesap` },
+    { label: 'Müşteri kaydı', value: stats.patientCount, note: 'Bütün işletmelerde' },
+    { label: 'Randevu', value: stats.sessionCount, note: 'Bugüne kadar' }
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner */}
-      <div className="bg-slate-900 rounded-xl p-6 md:p-8 text-white border border-slate-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 shadow-2xs">
-        <div className="space-y-2">
-          <div className="inline-block bg-slate-800 border border-slate-700 px-3 py-1 rounded-full text-[11px] font-mono tracking-wider text-slate-300">
-            Master Yönetim Paneli
+      <dl className="grid grid-cols-2 lg:grid-cols-4 bg-white rounded-2xl border border-gray-200 divide-x divide-y lg:divide-y-0 divide-gray-100 overflow-hidden">
+        {figures.map((f) => (
+          <div key={f.label} className="p-5">
+            <dt className="text-[13px] text-gray-500">{f.label}</dt>
+            <dd className="mt-1 text-2xl font-semibold text-gray-900 tabular-nums">{Number(f.value).toLocaleString('tr-TR')}</dd>
+            <dd className="mt-1 text-xs text-gray-500">{f.note}</dd>
           </div>
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Fizyotim</h2>
-          <p className="text-[13px] text-slate-400 max-w-xl leading-relaxed">
-            Klinikler oluşturabilir, şifrelerini belirleyebilir, üyeliklerini yönetebilir ve özel hasta rezervasyon linklerini kopyalayabilirsiniz.
-          </p>
-        </div>
+        ))}
+      </dl>
 
-        <button
-          onClick={onAddClinicClick}
-          className="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-white text-slate-900 hover:bg-slate-100 text-[12px] font-semibold transition-colors cursor-pointer shrink-0"
-        >
-          <Plus size={14} />
-          <span>+ Yeni Klinik Ekle</span>
-        </button>
-      </div>
-
-      {/* Metrics Cards (Tek Renk Kurumsal Kutular) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Toplam Klinik</span>
-            <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
-              <Building2 size={14} />
+      <div className="grid lg:grid-cols-[1fr_20rem] gap-6 items-start">
+        <section className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <div className="px-5 py-4 flex items-center justify-between gap-3 border-b border-gray-100">
+            <h2 className="font-semibold text-gray-900">Son eklenen işletmeler</h2>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={onAddClinicClick} className="h-8 px-3 rounded-lg text-[13px] font-medium text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5 cursor-pointer">
+                <Plus size={15} /> Yeni işletme
+              </button>
+              <button type="button" onClick={onNavigateClinics} className="h-8 px-3 rounded-lg text-[13px] font-medium text-gray-600 hover:bg-gray-100 inline-flex items-center gap-1.5 cursor-pointer">
+                Hepsi <ArrowRight size={14} />
+              </button>
             </div>
           </div>
-          <p className="text-2xl font-bold text-slate-900 tracking-tight">{clinics.length}</p>
-          <p className="text-[11px] text-slate-500 mt-1">{activeCount} aktif · {trialCount} deneme</p>
-        </div>
+          {clinics.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-gray-500">Henüz işletme yok.</p>
+          ) : (
+            <ul className="divide-y divide-gray-100">
+              {clinics.slice(0, 6).map((c) => {
+                const status = clinicStatus(c.status);
+                return (
+                  <li key={c.id} className="px-5 py-3.5 flex items-center gap-4">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-gray-900 truncate">{c.name}</p>
+                      <p className="text-[13px] text-gray-500 truncate">
+                        {[getClinicSectorConfig(c).shortLabel, c.owner_name, c.city].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-md border text-xs font-medium ${status.className}`}>{status.label}</span>
+                    <a href={bookingUrlFor(c.slug)} target="_blank" rel="noreferrer" title="Randevu sayfasını aç" aria-label={`${c.name} randevu sayfasını aç`} className="p-1.5 rounded-md text-gray-400 hover:bg-gray-100 hover:text-gray-700">
+                      <ExternalLink size={15} />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Aktif Klinikler</span>
-            <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
-              <CheckCircle2 size={14} />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 tracking-tight">{activeCount}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Sisteme erişebilen klinikler</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Sistemdeki Hasta</span>
-            <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
-              <Users size={14} />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 tracking-tight">{stats.patientCount}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Tüm kliniklerin toplamı</p>
-        </div>
-
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] font-semibold text-slate-400 tracking-wider block">Toplam Randevu</span>
-            <div className="w-7 h-7 rounded-lg bg-slate-100/70 text-slate-500 flex items-center justify-center">
-              <Calendar size={14} />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 tracking-tight">{stats.sessionCount}</p>
-          <p className="text-[11px] text-slate-500 mt-1">Oluşturulan toplam seans</p>
-        </div>
-      </div>
-
-      {/* Recent Clinics Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h3 className="text-[14px] font-bold text-slate-900">Kayıtlı Klinikler</h3>
-            <p className="text-[11px] text-slate-400 mt-0.5">Sistemde tanımlı tüm klinikler ve erişim durumları</p>
-          </div>
-          <button
-            onClick={onNavigateClinics}
-            className="text-[12px] font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-          >
-            <span>Tümünü Yönet</span>
-            <ArrowRight size={13} />
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
-            <thead>
-              <tr className="border-b border-slate-100 bg-slate-50/60 text-[11px] font-semibold text-slate-400 tracking-wider">
-                <th className="text-left px-5 py-3">Klinik</th>
-                <th className="text-left px-5 py-3">Yetkili &amp; İletişim</th>
-                <th className="text-left px-5 py-3">Giriş E-Postası</th>
-                <th className="text-left px-5 py-3">Durum</th>
-                <th className="text-right px-5 py-3">Rezervasyon Linki</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-[13px]">
-              {clinics.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-5 py-8 text-center text-slate-400">
-                    Henüz kayıtlı klinik bulunmuyor.
-                  </td>
-                </tr>
-              ) : (
-                clinics.slice(0, 5).map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 flex items-center justify-center font-bold text-[12px] shrink-0">
-                          {c.name.charAt(0)}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-slate-900">{c.name}</p>
-                          <p className="text-[11px] text-slate-400 font-mono">slug: {c.slug}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">
-                      <p className="font-medium text-slate-800">{c.owner_name}</p>
-                      <p className="text-[11px] text-slate-400">{c.phone}</p>
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600 font-mono text-[12px]">
-                      {c.email}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
-                          c.status === 'aktif'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                            : c.status === 'deneme'
-                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                            : 'bg-slate-100 text-slate-600 border border-slate-200'
-                        }`}
-                      >
-                        {c.status === 'aktif' ? 'Aktif' : c.status === 'deneme' ? 'Deneme' : 'Pasif'}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <a
-                        href={`https://fizyo-booking.vercel.app/?clinic=${c.slug}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded transition-colors"
-                      >
-                        <span>Randevu Portalı</span>
-                        <ExternalLink size={11} />
-                      </a>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <section className="bg-white rounded-2xl border border-gray-200 p-5">
+          <h2 className="font-semibold text-gray-900">İş türleri</h2>
+          {sectorCounts.length === 0 && <p className="mt-3 text-sm text-gray-500">Veri yok.</p>}
+          <ul className="mt-4 space-y-3">
+            {sectorCounts.map((s) => (
+              <li key={s.id}>
+                <div className="flex justify-between text-[13px]">
+                  <span className="text-gray-700">{s.label}</span>
+                  <span className="text-gray-500 tabular-nums">{s.count}</span>
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-full bg-gray-100">
+                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(s.count / biggest) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       </div>
     </div>
   );
