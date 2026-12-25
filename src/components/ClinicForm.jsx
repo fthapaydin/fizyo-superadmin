@@ -243,7 +243,7 @@ export default function ClinicForm({ clinic, request, onClose, onSaved }) {
             </select>
           </Field>
           {form.status === 'deneme' ? (
-            <Field label="Deneme bitişi"><input required type="date" className="input-field" value={form.trial_ends} onChange={set('trial_ends')} /></Field>
+            <Field label="Deneme bitişi" hint="Bitince hesap salt okunur olur."><input required type="date" className="input-field" value={form.trial_ends} onChange={set('trial_ends')} /></Field>
           ) : <span className="hidden sm:block" />}
           <Field label="Renk">
             <select className="input-field" value={form.theme_color} onChange={set('theme_color')}>

@@ -24,7 +24,7 @@ export function trialDaysLeft(clinic, now = Date.now()) {
 export function trialText(clinic) {
   const days = trialDaysLeft(clinic);
   if (days === null) return '';
-  return days <= 0 ? 'Süresi bitti' : `${days} gün kaldı`;
+  return days <= 0 ? 'Süresi bitti, salt okunur' : `${days} gün kaldı`;
 }
 
 /** Açılalı 30 günü geçmiş, son 30 günde ne randevu yazılmış ne giriş yapılmış aktif hesaplar */
