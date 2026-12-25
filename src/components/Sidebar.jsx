@@ -1,13 +1,13 @@
-import { Building2, LayoutGrid, LogOut, ExternalLink, Menu, X, Megaphone, Inbox } from 'lucide-react';
+import { Building2, LayoutGrid, LogOut, ExternalLink, Menu, X, Megaphone, Inbox, History } from 'lucide-react';
+import { bookingUrlFor, PANEL_URL } from '../lib/api';
 
-const PANEL_URL = import.meta.env.VITE_PANEL_URL || 'https://fizyotim.com';
-const BOOKING_URL = import.meta.env.VITE_BOOKING_URL || 'https://randevu.fizyotim.com';
 
 const navItems = [
   { id: 'dashboard', label: 'Özet', icon: LayoutGrid },
   { id: 'clinics', label: 'İşletmeler', icon: Building2 },
-  { id: 'demo-requests', label: 'Demo talepleri', icon: Inbox },
+  { id: 'demo-requests', label: 'Talepler', icon: Inbox },
   { id: 'announcements', label: 'Duyurular', icon: Megaphone },
+  { id: 'history', label: 'İşlem geçmişi', icon: History },
 ];
 
 export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobileOpen, onLogout, clinicCount = 0, demoRequestsCount = 0 }) {
@@ -58,7 +58,7 @@ export default function Sidebar({ activeTab, setActiveTab, mobileOpen, setMobile
           <p className="px-3 pb-1 text-[12px] font-medium text-gray-400">Bağlantılar</p>
           {[
             { href: PANEL_URL, label: 'İşletme paneli' },
-            { href: BOOKING_URL, label: 'Randevu sitesi' },
+            { href: bookingUrlFor(), label: 'Randevu sitesi' },
           ].map((l) => (
             <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="flex items-center justify-between px-3 h-9 rounded-lg text-[14px] text-gray-600 hover:bg-gray-50 hover:text-gray-900">
               <span>{l.label}</span>

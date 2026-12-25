@@ -1,15 +1,17 @@
 import { useEffect } from 'react';
 import { X } from 'lucide-react';
 
-export default function Modal({ title, onClose, wide = false, children }) {
+// keepOpen: dışarı tıklayınca ya da Esc ile kapanmaz (doldurulmuş form yanlışlıkla kaybolmasın)
+export default function Modal({ title, onClose, wide = false, keepOpen = false, children }) {
   useEffect(() => {
+    if (keepOpen) return undefined;
     const onKey = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, keepOpen]);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900/40" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-gray-900/40" onMouseDown={(e) => { if (!keepOpen && e.target === e.currentTarget) onClose(); }}>
       <div className="min-h-full flex items-start sm:items-center justify-center p-4 pointer-events-none">
         <div role="dialog" aria-modal="true" aria-label={title} className={`pointer-events-auto w-full ${wide ? 'max-w-2xl' : 'max-w-lg'} bg-white rounded-2xl shadow-2xl`}>
           <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">

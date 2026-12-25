@@ -1,16 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
 import Modal, { Field, ModalActions } from '../components/ui/Modal';
-import { fetchAllDemoRequests, removeDemoReq, saveNewDemoRequest, updateDemoReqStatus } from '../lib/demoRequestsUtils';
-
-const STATUS = {
-  bekliyor: { label: 'Bekliyor', className: 'bg-amber-50 text-amber-800 border-amber-200' },
-  iletisime_gecildi: { label: 'Görüşüldü', className: 'bg-gray-100 text-gray-700 border-gray-200' },
-  demo_acildi: { label: 'Hesap açıldı', className: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
-  iptal: { label: 'Vazgeçti', className: 'bg-white text-gray-500 border-gray-200' }
-};
+import { addRequest, removeRequest, requestStatus, REQUEST_STATUS as STATUS, subscriptionClinicId, updateRequest } from '../lib/requests';
+import { errorText, mustAffect } from '../lib/errors';
+import { formatDate } from '../lib/format';
+import { PLANS as SUBSCRIPTIONS } from '../lib/subscription';
 
 const PLANS = {
   '14-gun-deneme': '14 gün deneme',
@@ -29,69 +26,56 @@ function whatsappUrl(item) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 
-export default function DemoRequests({ onConvertToClinic }) {
+const subscriptionPlan = (item) => (item.plan === 'yillik-kampanya' ? 'premium' : 'standart');
+
+export default function DemoRequests({ requests, clinics, refresh, onOpenAccount }) {
   const { toast } = useToast();
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [note, setNote] = useState(null); // { id, text }
   const [newForm, setNewForm] = useState(null);
   const [adding, setAdding] = useState(false);
-
-  const load = async () => {
-    try {
-      setRequests(await fetchAllDemoRequests(supabase) || []);
-    } catch (err) {
-      console.error(err);
-      toast.error('Talepler yüklenemedi.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { load(); }, []);
+  const [pending, setPending] = useState(null); // { kind: 'delete' | 'subscribe', item, clinic }
 
   const run = async (action, failMessage) => {
     try {
       await action();
-      await load();
+      await refresh();
       return true;
     } catch (err) {
-      console.error(err);
-      toast.error(failMessage);
+      toast.error(errorText(err, failMessage));
       return false;
     }
   };
 
-  const changeStatus = (item, status) => run(() => updateDemoReqStatus(supabase, item.id, status), 'Durum değiştirilemedi.');
+  const changeStatus = (item, status) => run(() => updateRequest(item.id, { status }), 'Durum değiştirilemedi.');
 
-  const saveNote = async (item) => {
-    if (await run(() => updateDemoReqStatus(supabase, item.id, item.status, note.text), 'Not kaydedilemedi.')) setNote(null);
+  const startSubscription = async ({ item, clinic }) => {
+    await mustAffect(supabase.from('clinics').update({ status: 'aktif', plan: subscriptionPlan(item) }).eq('id', clinic.id));
+    toast.success(`${clinic.name} aboneliği başladı.`);
+    await run(() => updateRequest(item.id, { status: 'demo_acildi' }), 'Abonelik başladı ama talep kapatılamadı.');
   };
 
-  const remove = (item) => {
-    if (window.confirm(`${item.full_name} (${item.clinic_name}) talebi silinsin mi?`)) {
-      run(() => removeDemoReq(supabase, item.id), 'Silinemedi.');
-    }
+  const saveNote = async (item) => {
+    if (await run(() => updateRequest(item.id, { admin_notes: note.text.trim() || null }), 'Not kaydedilemedi.')) setNote(null);
   };
 
   const add = async (e) => {
     e.preventDefault();
     setAdding(true);
-    if (await run(() => saveNewDemoRequest(supabase, newForm), 'Talep kaydedilemedi.')) setNewForm(null);
+    if (await run(() => addRequest(newForm), 'Talep kaydedilemedi.')) setNewForm(null);
     setAdding(false);
   };
 
   const filtered = useMemo(() => {
     const q = lower(search.trim());
     return requests.filter((r) => (
-      (!statusFilter || r.status === statusFilter)
+      (!statusFilter || requestStatus(r) === statusFilter)
       && (!q || [r.full_name, r.clinic_name, r.phone, r.city, r.email].some((v) => lower(v).includes(q)))
     ));
   }, [requests, search, statusFilter]);
 
-  const countOf = (status) => requests.filter((r) => (r.status || 'bekliyor') === status).length;
+  const countOf = (status) => requests.filter((r) => requestStatus(r) === status).length;
   const setNew = (key) => (e) => setNewForm((prev) => ({ ...prev, [key]: e.target.value }));
 
   return (
@@ -111,23 +95,27 @@ export default function DemoRequests({ onConvertToClinic }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-200 divide-y divide-gray-100">
-        {(loading || filtered.length === 0) && (
+        {filtered.length === 0 && (
           <p className="px-5 py-12 text-center text-sm text-gray-500">
-            {loading ? 'Yükleniyor…' : requests.length === 0 ? 'Henüz talep yok.' : 'Aramaya uyan talep yok.'}
+            {requests.length === 0 ? 'Henüz talep yok.' : 'Aramaya uyan talep yok.'}
           </p>
         )}
-        {!loading && filtered.map((item) => {
-          const status = STATUS[item.status] ? item.status : 'bekliyor';
+        {filtered.map((item) => {
+          const status = requestStatus(item);
+          const clinicId = subscriptionClinicId(item);
+          const clinic = clinicId && clinics.find((c) => c.id === clinicId);
+          const done = status === 'demo_acildi';
           return (
             <article key={item.id} className="p-5 flex flex-col lg:flex-row gap-4 lg:gap-8">
               <div className="min-w-0 flex-1 text-sm">
-                <h3 className="font-medium text-gray-900">{item.clinic_name}</h3>
+                <h3 className="font-medium text-gray-900">{clinicId ? clinic?.name || item.clinic_name.replace(/^\[PAKET SATIN ALMA\]\s*/, '') : item.clinic_name}</h3>
+                {clinicId && <p className="mt-0.5 text-[13px] text-emerald-800">{clinic ? 'Kayıtlı işletme, abonelik başlatmak istiyor' : 'Abonelik talebi, işletme kaydı artık yok'}</p>}
                 <p className="mt-0.5 text-gray-600">{[item.full_name, item.city].filter(Boolean).join(' · ')}</p>
                 <p className="mt-0.5 text-[13px] text-gray-500">
                   <a href={`tel:${item.phone}`} className="hover:text-gray-900 hover:underline">{item.phone}</a>
                   {item.email && <> · <a href={`mailto:${item.email}`} className="hover:text-gray-900 hover:underline">{item.email}</a></>}
                 </p>
-                {item.notes && <p className="mt-3 text-gray-700 whitespace-pre-line">{item.notes}</p>}
+                {item.notes && !clinicId && <p className="mt-3 text-gray-700 whitespace-pre-line">{item.notes}</p>}
                 {note?.id === item.id ? (
                   <form onSubmit={(e) => { e.preventDefault(); saveNote(item); }} className="mt-3 flex gap-2">
                     <input autoFocus aria-label="Görüşme notu" className="input-field" value={note.text} onChange={(e) => setNote({ id: item.id, text: e.target.value })} />
@@ -144,17 +132,20 @@ export default function DemoRequests({ onConvertToClinic }) {
               <div className="shrink-0 flex flex-col lg:items-end gap-3">
                 <div className="flex items-center gap-3 text-[13px] text-gray-500">
                   <span>{PLANS[item.plan] || item.plan}</span>
-                  {item.created_at && <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}</time>}
+                  <time dateTime={item.created_at}>{formatDate(item.created_at, { day: 'numeric', month: 'short' })}</time>
                   <select aria-label={`${item.clinic_name} durumu`} value={status} onChange={(e) => changeStatus(item, e.target.value)} className={`h-8 px-2 rounded-lg border text-[13px] font-medium cursor-pointer ${STATUS[status].className}`}>
                     {Object.entries(STATUS).map(([key, s]) => <option key={key} value={key}>{s.label}</option>)}
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
                   <a href={whatsappUrl(item)} target="_blank" rel="noopener noreferrer" className="h-9 px-3.5 rounded-lg border border-gray-200 hover:border-gray-300 text-[13px] font-medium text-gray-800 inline-flex items-center">WhatsApp</a>
-                  {onConvertToClinic && status !== 'demo_acildi' && (
-                    <button type="button" onClick={() => onConvertToClinic(item)} className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-medium cursor-pointer">Hesap aç</button>
+                  {!done && clinic && (
+                    <button type="button" onClick={() => setPending({ kind: 'subscribe', item, clinic })} className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-medium cursor-pointer">Aboneliği başlat</button>
                   )}
-                  <button type="button" onClick={() => remove(item)} title="Sil" aria-label="Talebi sil" className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"><Trash2 size={16} /></button>
+                  {!done && !clinicId && (
+                    <button type="button" onClick={() => onOpenAccount(item)} className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-medium cursor-pointer">Hesap aç</button>
+                  )}
+                  <button type="button" onClick={() => setPending({ kind: 'delete', item })} title="Sil" aria-label="Talebi sil" className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-600 cursor-pointer"><Trash2 size={16} /></button>
                 </div>
               </div>
             </article>
@@ -162,8 +153,20 @@ export default function DemoRequests({ onConvertToClinic }) {
         })}
       </div>
 
+      {pending?.kind === 'subscribe' && (
+        <ConfirmDialog title={`${pending.clinic.name} aboneliği başlasın mı?`} confirmLabel="Aboneliği başlat" onClose={() => setPending(null)} onConfirm={() => startSubscription(pending)}>
+          <p>Hesap aktif olur, paketi <strong className="font-medium">{SUBSCRIPTIONS[subscriptionPlan(pending.item)].label} ({SUBSCRIPTIONS[subscriptionPlan(pending.item)].price})</strong> yazılır ve deneme uyarısı kalkar.</p>
+          <p>Ödemenin alındığını önce kendiniz doğrulayın; sistem tahsilat yapmaz. İşletme: {[pending.clinic.owner_name, pending.clinic.phone, pending.clinic.email].filter(Boolean).join(', ')}</p>
+        </ConfirmDialog>
+      )}
+      {pending?.kind === 'delete' && (
+        <ConfirmDialog title="Talep silinsin mi?" confirmLabel="Sil" danger onClose={() => setPending(null)} onConfirm={async () => { await removeRequest(pending.item.id); await refresh(); }}>
+          <p>{pending.item.full_name} ({pending.item.clinic_name}) talebi ve notları silinir.</p>
+        </ConfirmDialog>
+      )}
+
       {newForm && (
-        <Modal title="Talep ekle" onClose={() => setNewForm(null)}>
+        <Modal keepOpen title="Talep ekle" onClose={() => setNewForm(null)}>
           <form onSubmit={add} className="grid sm:grid-cols-2 gap-4">
             <Field label="Ad soyad"><input required className="input-field" value={newForm.full_name} onChange={setNew('full_name')} /></Field>
             <Field label="İşletme adı"><input required className="input-field" value={newForm.clinic_name} onChange={setNew('clinic_name')} /></Field>

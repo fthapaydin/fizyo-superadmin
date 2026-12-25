@@ -2,7 +2,9 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../components/ui/Toast';
 import Modal, { Field, ModalActions } from '../components/ui/Modal';
-import { Plus, Trash2 } from 'lucide-react';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import { errorText, mustAffect } from '../lib/errors';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 
 const EMOJI_REGEX = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}]/gu;
 function cleanText(text) {
@@ -17,22 +19,17 @@ const TYPES = [
   { value: 'success', label: 'İyi haber' },
 ];
 
-export default function Announcements() {
+const EMPTY = { title: '', message: '', type: 'info', is_active: true };
+
+export default function Announcements({ refreshKey }) {
   const { toast } = useToast();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-
-  const [form, setForm] = useState({
-    title: '',
-    message: '',
-    type: 'info',
-    is_active: true,
-  });
+  const [toDelete, setToDelete] = useState(null);
+  const [form, setForm] = useState(null); // id varsa düzenleme
 
   const fetchAnnouncements = async () => {
-    setLoading(true);
     try {
       const { data, error } = await supabase
         .from('announcements')
@@ -43,7 +40,7 @@ export default function Announcements() {
       setAnnouncements(data || []);
     } catch (err) {
       console.error('Duyurular yüklenemedi:', err);
-      toast.error('Duyurular yüklenemedi.');
+      toast.error(errorText(err, 'Duyurular yüklenemedi.'));
     } finally {
       setLoading(false);
     }
@@ -51,7 +48,7 @@ export default function Announcements() {
 
   useEffect(() => {
     fetchAnnouncements();
-  }, []);
+  }, [refreshKey]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,21 +59,17 @@ export default function Announcements() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase
-        .from('announcements')
-        .insert([{
-          ...form,
-          title: cleanText(form.title),
-          message: cleanText(form.message),
-        }]);
-
-      if (error) throw error;
-      setShowModal(false);
-      setForm({ title: '', message: '', type: 'info', is_active: true });
+      const row = { title: cleanText(form.title), message: cleanText(form.message), type: form.type, is_active: form.is_active };
+      if (form.id) await mustAffect(supabase.from('announcements').update(row).eq('id', form.id));
+      else {
+        const { error } = await supabase.from('announcements').insert([row]);
+        if (error) throw error;
+      }
+      setForm(null);
       toast.success('Duyuru kaydedildi.');
       fetchAnnouncements();
     } catch (err) {
-      toast.error(err.message || 'Duyuru kaydedilemedi.');
+      toast.error(errorText(err, 'Duyuru kaydedilemedi.'));
     } finally {
       setSubmitting(false);
     }
@@ -93,25 +86,13 @@ export default function Announcements() {
       toast.success(item.is_active ? 'Duyuru yayından kaldırıldı.' : 'Duyuru yayında.');
       fetchAnnouncements();
     } catch (err) {
-      toast.error(err.message || 'Durum güncellenemedi.');
+      toast.error(errorText(err, 'Durum güncellenemedi.'));
     }
   };
 
-  const handleDelete = async (item) => {
-    if (!window.confirm(`"${item.title}" duyurusu silinsin mi?`)) return;
-
-    try {
-      const { error } = await supabase
-        .from('announcements')
-        .delete()
-        .eq('id', item.id);
-
-      if (error) throw error;
-      toast.success('Duyuru silindi.');
-      fetchAnnouncements();
-    } catch (err) {
-      toast.error(err.message || 'Silinemedi.');
-    }
+  const remove = async (item) => {
+    await mustAffect(supabase.from('announcements').delete().eq('id', item.id));
+    fetchAnnouncements();
   };
 
   const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
@@ -120,7 +101,7 @@ export default function Announcements() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-600">Yayındaki duyurular bütün işletmelerin panelinde görünür.</p>
-        <button type="button" onClick={() => setShowModal(true)} className="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer">
+        <button type="button" onClick={() => setForm(EMPTY)} className="h-10 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium inline-flex items-center gap-1.5 cursor-pointer">
           <Plus size={16} /> Yeni duyuru
         </button>
       </div>
@@ -142,7 +123,10 @@ export default function Announcements() {
               <button type="button" onClick={() => handleToggle(item)} className="h-9 px-3.5 rounded-lg border border-gray-200 hover:border-gray-300 text-[13px] font-medium text-gray-800 cursor-pointer">
                 {item.is_active ? 'Yayından kaldır' : 'Yayınla'}
               </button>
-              <button type="button" onClick={() => handleDelete(item)} title="Sil" aria-label="Duyuruyu sil" className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-600 cursor-pointer">
+              <button type="button" onClick={() => setForm(item)} title="Düzenle" aria-label="Duyuruyu düzenle" className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-800 cursor-pointer">
+                <Pencil size={16} />
+              </button>
+              <button type="button" onClick={() => setToDelete(item)} title="Sil" aria-label="Duyuruyu sil" className="h-9 w-9 rounded-lg inline-flex items-center justify-center text-gray-400 hover:bg-red-50 hover:text-red-600 cursor-pointer">
                 <Trash2 size={16} />
               </button>
             </div>
@@ -150,8 +134,13 @@ export default function Announcements() {
         ))}
       </div>
 
-      {showModal && (
-        <Modal title="Yeni duyuru" onClose={() => setShowModal(false)}>
+      {toDelete && (
+        <ConfirmDialog title="Duyuru silinsin mi?" confirmLabel="Sil" danger onClose={() => setToDelete(null)} onConfirm={() => remove(toDelete)}>
+          <p>“{cleanText(toDelete.title)}” işletme panellerinden de kalkar.</p>
+        </ConfirmDialog>
+      )}
+      {form && (
+        <Modal keepOpen title={form.id ? 'Duyuruyu düzenle' : 'Yeni duyuru'} onClose={() => setForm(null)}>
           <form onSubmit={handleSubmit} className="space-y-4">
             <Field label="Başlık"><input required className="input-field" value={form.title} onChange={set('title')} /></Field>
             <Field label="Tür">
@@ -162,9 +151,9 @@ export default function Announcements() {
             <Field label="Metin"><textarea required rows={4} className="input-field !h-auto py-2" value={form.message} onChange={set('message')} /></Field>
             <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
               <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={form.is_active} onChange={(e) => setForm((prev) => ({ ...prev, is_active: e.target.checked }))} />
-              Hemen yayınla
+              {form.id ? 'Yayında' : 'Hemen yayınla'}
             </label>
-            <ModalActions onCancel={() => setShowModal(false)} disabled={submitting} submitLabel={submitting ? 'Kaydediliyor…' : 'Kaydet'} />
+            <ModalActions onCancel={() => setForm(null)} disabled={submitting} submitLabel={submitting ? 'Kaydediliyor…' : 'Kaydet'} />
           </form>
         </Modal>
       )}

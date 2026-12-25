@@ -10,6 +10,7 @@ export default function Login({ onLogin }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [code, setCode] = useState(null); // null: sunucu doğrulama kodu istemedi
 
   // Giriş backend'de .env'deki SUPERADMIN_EMAIL / SUPERADMIN_PASSWORD ile doğrulanır
   const handleSubmit = async (e) => {
@@ -17,7 +18,7 @@ export default function Login({ onLogin }) {
     setLoading(true);
     setError('');
     try {
-      const res = await axios.post(`${API_URL}/superadmin/login`, { email: email.trim(), password });
+      const res = await axios.post(`${API_URL}/superadmin/login`, { email: email.trim(), password, code: code || undefined });
       setAdminToken(res.data.token, res.data.expires_at);
       const superAdminUser = {
         name: res.data.superadmin?.full_name || 'Süper Yönetici',
@@ -27,7 +28,9 @@ export default function Login({ onLogin }) {
       localStorage.setItem('fizyo_superadmin', JSON.stringify(superAdminUser));
       onLogin(superAdminUser);
     } catch (err) {
-      setError(err.response?.data?.error || 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.');
+      const firstAsk = err.response?.data?.code === 'totp_required' && code === null;
+      if (firstAsk) setCode('');
+      setError(firstAsk ? '' : err.response?.data?.error || 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.');
       setLoading(false);
     }
   };
@@ -93,6 +96,24 @@ export default function Login({ onLogin }) {
                 </button>
               </span>
             </label>
+
+            {code !== null && (
+              <label className="block">
+                <span className="block text-[13px] font-medium text-gray-700 mb-1.5">Doğrulama kodu</span>
+                <input
+                  autoFocus
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  className="input-field tracking-[0.3em]"
+                />
+                <span className="block mt-1 text-xs text-gray-500">Telefonunuzdaki doğrulama uygulamasında görünen 6 hane.</span>
+              </label>
+            )}
 
             <button
               type="submit"

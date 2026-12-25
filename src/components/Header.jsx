@@ -1,7 +1,7 @@
 import { RefreshCw } from 'lucide-react';
 import { MobileMenuButton } from './Sidebar';
 
-export default function Header({ title, subtitle, onRefresh, onMenuClick }) {
+export default function Header({ title, subtitle, onRefresh, refreshing, onMenuClick }) {
   return (
     <header className="h-16 bg-white border-b border-gray-200 px-4 md:px-8 flex items-center justify-between gap-4 shrink-0">
       <div className="flex items-center min-w-0">
@@ -15,11 +15,12 @@ export default function Header({ title, subtitle, onRefresh, onMenuClick }) {
       <button
         type="button"
         onClick={onRefresh}
+        disabled={refreshing}
         title="Verileri yenile"
         aria-label="Verileri yenile"
         className="h-9 w-9 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-800 flex items-center justify-center transition-colors cursor-pointer"
       >
-        <RefreshCw size={15} />
+        <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
       </button>
     </header>
   );
