@@ -14,6 +14,7 @@ const STATUS = {
 
 const PLANS = {
   '14-gun-deneme': '14 gün deneme',
+  'aylik-standart': 'Aylık',
   'yillik-kampanya': 'Yıllık',
   'ozel-teklif': 'Özel teklif'
 };
